@@ -1,0 +1,146 @@
+{
+  "name": "EstateFlow — Error Alert",
+  "nodes": [
+    {
+      "id": "7f8224a0-9f3c-4ccc-a466-b4d1382f9b92",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ff1b3f0d-2a4c-4404-81e9-0a610fd65b90",
+      "name": "Log Workflow Error",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "tableId": "activities",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "organization_id",
+              "fieldValue": "a14997e9-f623-40ca-85fa-8bf8437218ec"
+            },
+            {
+              "fieldId": "actor_type",
+              "fieldValue": "system"
+            },
+            {
+              "fieldId": "activity_type",
+              "fieldValue": "workflow_error"
+            },
+            {
+              "fieldId": "summary",
+              "fieldValue": "={{ ('Workflow \"' + $json.workflow.name + '\" failed at node \"' + ($json.execution.lastNodeExecuted || 'unknown') + '\": ' + ($json.execution.error?.message || 'unknown error')).slice(0, 400) }}"
+            },
+            {
+              "fieldId": "metadata",
+              "fieldValue": "={{ JSON.stringify({ execution_id: $json.execution.id, workflow_id: $json.workflow.id }) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f4a5b6c7-d8e9-4012-9345-000000000401",
+      "name": "Alert Email Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f4a5b6c7-d8e9-4012-9345-000000000402",
+      "name": "Send Error Alert Email (Resend)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'CRM Alerts <onboarding@resend.dev>', to: ['admin@example.com'], subject: 'n8n Workflow Failure: ' + $('Error Trigger').first().json.workflow.name, text: $('Log Workflow Error').first().json.summary }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Log Workflow Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Alert Email Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Email Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert Email (Resend)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
